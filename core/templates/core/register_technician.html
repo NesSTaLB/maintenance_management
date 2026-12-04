@@ -13,8 +13,6 @@
         <form method="POST">
             {% csrf_token %}
             {{ form.as_p }}
-            <label for="specialization">التخصص:</label>
-            <input type="text" name="specialization" required>
             <button type="submit">تسجيل</button>
         </form>
         <a href="{% url 'technicians_list' %}">العودة إلى قائمة الفنيين</a>

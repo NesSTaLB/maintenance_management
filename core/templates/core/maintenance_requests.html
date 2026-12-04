@@ -92,8 +92,8 @@
                     <tr>
                         <td>{{ request.id }}</td>
                         <td>{{ request.air_conditioner }}</td>
-                        <td>{{ request.assigned_to.username|default:"غير محدد" }}</td>
-                        <td>{{ request.created_at|date:"Y-m-d H:i" }}</td>
+                        <td>{{ request.assigned_to.user.username|default:"غير محدد" }}</td>
+                        <td>{{ request.request_date|date:"Y-m-d H:i" }}</td>
                         <td>{{ request.get_status_display }}</td>
                     </tr>
                 {% endfor %}
@@ -104,7 +104,7 @@
             {% endif %}
         </tbody>
     </table>
-    <a href="{% url 'create_maintenance_request' %}" class="button">إضافة طلب صيانة جديد</a>
+    {% if user.is_staff %}<a href="{% url 'create_maintenance_request' %}" class="button">إضافة طلب صيانة جديد</a>{% endif %}
     <button onclick="printPage()" class="button print-button">طباعة</button>
 
 </body>

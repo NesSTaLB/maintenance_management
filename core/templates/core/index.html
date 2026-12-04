@@ -37,7 +37,7 @@
         {% if user.is_authenticated %}
             <p class="text-center">{% trans "مرحبًا،" %} {{ user.username }}!</p>
             <div class="text-center">
-                <a href="{% url 'logout' %}" class="btn btn-danger btn-custom">{% trans "تسجيل الخروج" %}</a>
+                <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit" class="btn btn-danger btn-custom">{% trans "تسجيل الخروج" %}</button></form>
             </div>
         {% else %}
             <div class="text-center">
