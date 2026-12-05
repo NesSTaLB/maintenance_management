@@ -1,6 +1,10 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import login, authenticate
-from django.contrib.auth.decorators import login_required, user_passes_test
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
+from django.conf import settings
+from functools import wraps
+from django.views.decorators.http import require_POST
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.utils import timezone
 from django.views import View
@@ -16,14 +20,32 @@ from .forms import (
     PriceOfferForm
 )
 
-staff_required = user_passes_test(lambda user: user.is_authenticated and user.is_staff, login_url='login')
+def staff_required(view):
+    @login_required
+    @wraps(view)
+    def wrapped(request, *args, **kwargs):
+        if not request.user.is_staff:
+            raise PermissionDenied
+        return view(request, *args, **kwargs)
+    return wrapped
 
 # عرض الصفحة الرئيسية
 def home(request):
-    return render(request, 'core/index.html')
+    context = {}
+    if request.user.is_authenticated:
+        qs = MaintenanceRequest.objects.all()
+        if not request.user.is_staff:
+            qs = qs.filter(assigned_to__user=request.user)
+        context = {'total': qs.count(), 'pending': qs.filter(status='Pending').count(),
+                   'progress': qs.filter(status='In Progress').count(), 'completed': qs.filter(status='Completed').count()}
+        if request.user.is_staff:
+            context.update(clients_count=Client.objects.count(), projects_count=Project.objects.count(), products_count=Product.objects.count())
+    return render(request, 'core/index.html', context)
 
 # عرض تسجيل المستخدمين
 def register(request):
+    if not settings.ALLOW_PUBLIC_REGISTRATION:
+        raise PermissionDenied
     if request.method == 'POST':
         form = CustomUserCreationForm(request.POST)
         if form.is_valid():
@@ -43,7 +65,11 @@ def maintenance_requests(request):
     requests = MaintenanceRequest.objects.select_related('air_conditioner', 'assigned_to__user')
     if not request.user.is_staff:
         requests = requests.filter(assigned_to__user=request.user)
-    return render(request, 'core/maintenance_requests.html', {'requests': requests, 'current_date': timezone.localdate()})
+    status = request.GET.get('status', '')
+    if status in ('Pending', 'In Progress', 'Completed'):
+        requests = requests.filter(status=status)
+    requests = requests.order_by('-request_date', '-pk')
+    return render(request, 'core/maintenance_requests.html', {'requests': requests, 'current_date': timezone.localdate(), 'selected_status': status})
 
 # إنشاء طلب صيانة جديد باستخدام View
 class MaintenanceRequestCreateView(LoginRequiredMixin, UserPassesTestMixin, View):
@@ -64,7 +90,7 @@ class MaintenanceRequestCreateView(LoginRequiredMixin, UserPassesTestMixin, View
 # عرض قائمة الفنيين
 @staff_required
 def technicians_list(request):
-    technicians = Technician.objects.all()
+    technicians = Technician.objects.select_related('user')
     return render(request, 'core/technicians_list.html', {'technicians': technicians})
 
 # عرض تسجيل فني جديد
@@ -123,7 +149,7 @@ def delete_client(request, client_id):
 # عرض قائمة المشاريع
 @staff_required
 def project_list(request):
-    projects = Project.objects.all()
+    projects = Project.objects.select_related('client')
     return render(request, 'core/projects/project_list.html', {'projects': projects})
 
 # إنشاء مشروع جديد
@@ -187,7 +213,7 @@ def delete_product(request, product_id):
 # عرض قائمة عروض الأسعار
 @staff_required
 def price_offer_list(request):
-    offers = NewPriceOffer.objects.all()
+    offers = NewPriceOffer.objects.select_related('product', 'client')
     return render(request, 'core/price_offer_list.html', {'offers': offers})
 
 # تفاصيل عرض السعر
@@ -203,7 +229,6 @@ def create_price_offer(request):
         form = PriceOfferForm(request.POST)
         if form.is_valid():
             offer = form.save(commit=False)
-            offer.final_price = offer.product.price * (1 - offer.discount / 100)
             offer.save()
             return redirect('price_offer_list')
     else:
@@ -231,3 +256,18 @@ def delete_price_offer(request, price_offer_id):
         offer.delete()
         return redirect('price_offer_list')
     return render(request, 'core/delete_price_offer.html', {'offer': offer})
+
+@login_required
+@require_POST
+def update_maintenance_status(request, request_id):
+    qs = MaintenanceRequest.objects.all()
+    if not request.user.is_staff:
+        qs = qs.filter(assigned_to__user=request.user)
+    item = get_object_or_404(qs, pk=request_id)
+    status = request.POST.get('status')
+    if status not in ('Pending', 'In Progress', 'Completed'):
+        from django.http import HttpResponseBadRequest
+        return HttpResponseBadRequest('Invalid status')
+    item.status = status
+    item.save(update_fields=['status'])
+    return redirect('maintenance_requests')

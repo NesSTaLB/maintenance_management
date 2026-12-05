@@ -3,6 +3,7 @@ from django.urls import path
 from django.contrib.auth.views import LoginView, LogoutView
 from core.views import (
     home,
+    update_maintenance_status,
     register,
     maintenance_requests,
     MaintenanceRequestCreateView,
@@ -31,6 +32,7 @@ urlpatterns = [
     path('', home, name='home'),  # رابط الصفحة الرئيسية
     path('register/', register, name='register'),  # رابط التسجيل
     path('maintenance-requests/', maintenance_requests, name='maintenance_requests'),  # رابط طلبات الصيانة
+    path('maintenance-requests/<int:request_id>/status/', update_maintenance_status, name='update_maintenance_status'),
     path('maintenance-requests/add/', MaintenanceRequestCreateView.as_view(), name='create_maintenance_request'),  # رابط إضافة طلب صيانة
     path('technicians/', technicians_list, name='technicians_list'),  # رابط قائمة الفنيين
     path('technicians/register/', register_technician, name='register_technician'),  # رابط تسجيل الفنيين

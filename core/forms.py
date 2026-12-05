@@ -50,14 +50,14 @@ class ProjectForm(forms.ModelForm):
         data = super().clean()
         start, end = data.get('start_date'), data.get('end_date')
         if start and end and end < start:
-            self.add_error('end_date', 'End date must be on or after start date.')
+            self.add_error('end_date', 'تاريخ الانتهاء يجب ألا يسبق تاريخ البدء.')
         return data
 
 class ProductForm(forms.ModelForm):
     def clean_price(self):
         value = self.cleaned_data['price']
         if value < 0:
-            raise forms.ValidationError('Price must not be negative.')
+            raise forms.ValidationError('السعر لا يمكن أن يكون سالباً.')
         return value
 
     class Meta:
@@ -84,5 +84,5 @@ class PriceOfferForm(forms.ModelForm):  # يمكنك الاحتفاظ بهذا �
     def clean_discount(self):
         value = self.cleaned_data['discount']
         if not 0 <= value <= 100:
-            raise forms.ValidationError('Discount must be between 0 and 100.')
+            raise forms.ValidationError('الخصم يجب أن يكون بين صفر و100.')
         return value

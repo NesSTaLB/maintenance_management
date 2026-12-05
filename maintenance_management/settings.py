@@ -5,10 +5,11 @@ import os
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 # إعدادات سريعة للتطوير.
-SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'your-default-secret-key')  # استخدم بيئة التشغيل للإعدادات الحساسة
+SECRET_KEY = os.environ['DJANGO_SECRET_KEY']
 
-DEBUG = False  # يجب تغييره إلى False في بيئة الإنتاج!
-ALLOWED_HOSTS = ['127.0.0.1', '', '', '']  # استبدل بنطاقك الفعلي
+DEBUG = os.getenv('DJANGO_DEBUG', '0') == '1'
+ALLOWED_HOSTS = os.getenv('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',')
+ALLOW_PUBLIC_REGISTRATION = os.getenv('ALLOW_PUBLIC_REGISTRATION', '0') == '1'
 
 # تعريف التطبيقات
 INSTALLED_APPS = [
@@ -57,28 +58,18 @@ TEMPLATES = [
 WSGI_APPLICATION = 'maintenance_management.wsgi.application'
 
 # إعدادات قاعدة البيانات
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.mysql',  # استخدام MySQL
-        'NAME': 'u563499713_houssam',          # اسم قاعدة البيانات
-        'USER': 'u563499713_hd',               # اسم المستخدم
-        'PASSWORD': os.environ.get('DB_PASSWORD', '03420368Hh@@'),  # استخدم البيئة للإعدادات الحساسة
-        'HOST': 'srv1294.hstgr.io',              # مضيف خادم MySQL
-        'PORT': '3306',                         # المنفذ الافتراضي لـ MySQL
-        'OPTIONS': {
-            'init_command': "SET sql_mode='STRICT_TRANS_TABLES'",  # تفعيل وضع القواعد الصارمة
-        },
-    }
-}
+DATABASES = {'default': {'ENGINE': 'django.db.backends.sqlite3', 'NAME': BASE_DIR / 'db.sqlite3'}}
+if os.getenv('DB_ENGINE') == 'mysql':
+    DATABASES = {'default': {'ENGINE': 'django.db.backends.mysql', 'NAME': os.environ['DB_NAME'], 'USER': os.environ['DB_USER'], 'PASSWORD': os.environ['DB_PASSWORD'], 'HOST': os.environ['DB_HOST'], 'PORT': os.getenv('DB_PORT', '3306'), 'OPTIONS': {'init_command': "SET sql_mode='STRICT_TRANS_TABLES'"}}}
 
 # إعدادات البريد الإلكتروني
-EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
-EMAIL_HOST = 'smtp.example.com'  # استبدلها بمزود البريد الإلكتروني الخاص بك
+EMAIL_BACKEND = os.getenv('EMAIL_BACKEND', 'django.core.mail.backends.console.EmailBackend')
+EMAIL_HOST = os.getenv('EMAIL_HOST', 'localhost')
 EMAIL_PORT = 587
 EMAIL_USE_TLS = True
-EMAIL_HOST_USER = 'your_email@example.com'
-EMAIL_HOST_PASSWORD = 'your_password'
-DEFAULT_FROM_EMAIL = 'your_email@example.com'
+EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', '')
+EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '')
+DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'webmaster@localhost')
 
 # التحقق من كلمات المرور
 AUTH_PASSWORD_VALIDATORS = [
@@ -119,3 +110,10 @@ MEDIA_ROOT = BASE_DIR / 'media'  # مسار حفظ الملفات المرفوع
 
 # نوع حقل المفتاح الأساسي الافتراضي
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+LOGIN_URL = 'login'
+SECURE_SSL_REDIRECT = os.getenv('DJANGO_HTTPS', '0') == '1'
+SESSION_COOKIE_SECURE = SECURE_SSL_REDIRECT
+CSRF_COOKIE_SECURE = SECURE_SSL_REDIRECT
+SECURE_HSTS_SECONDS = 31536000 if SECURE_SSL_REDIRECT else 0
